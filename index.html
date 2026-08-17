@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PARIVESH_OCR - Document Error & EIA Clearance Compliance Inspector</title>
+
+  <!-- External CDN Libraries -->
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- PDF.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <!-- Mammoth.js for Word DOCX -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+  <!-- SheetJS for Excel XLSX -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <!-- Custom Stylesheet -->
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <!-- Top Glassmorphism Header -->
+  <header class="app-header">
+    <div class="header-container">
+      
+      <!-- Brand & Title -->
+      <div class="brand-section">
+        <div class="brand-logo">
+          <i data-lucide="shield-check"></i>
+        </div>
+        <div class="brand-title-group">
+          <h1>PARIVESH_OCR</h1>
+          <div class="brand-subtitle">
+            <span class="badge-moefcc">MoEFCC Quality Audit</span>
+            <span>PDF, Word & Excel Line Error Inspector</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Company Verification Input Box with Auto-Detect & Manual Options -->
+      <div class="company-verification-box" title="Blank box to write expected company name manually or auto-detect from PDF">
+        <div class="company-header-row">
+          <div class="company-label-group">
+            <i data-lucide="building-2" style="width:16px;"></i>
+            <span>Company:</span>
+          </div>
+
+          <!-- Options: Auto-Detect vs Manual -->
+          <div class="company-mode-selector" id="companyModeSelector">
+            <button type="button" class="mode-opt-btn active" id="modeAutoBtn" title="Auto-detect company name from PDF header">
+              <i data-lucide="sparkles" style="width:12px; height:12px;"></i>
+              Auto-Detect
+            </button>
+            <button type="button" class="mode-opt-btn" id="modeManualBtn" title="Click to show blank box to write company name manually">
+              <i data-lucide="edit-3" style="width:12px; height:12px;"></i>
+              Manual
+            </button>
+          </div>
+        </div>
+
+        <!-- Auto-Detect Mode Tag (Click to switch to Manual) -->
+        <div class="company-auto-display" id="companyAutoDisplay" title="Click to switch to Manual mode and edit company name">
+          <span class="auto-name-tag" id="autoNameTag">
+            <i data-lucide="info" style="width:12px;"></i> Upload PDF to detect
+          </span>
+        </div>
+
+        <!-- Blank Box for Writing Company Name (Appears when Manual is selected) -->
+        <div class="company-input-wrapper hidden-box" id="companyInputWrapper">
+          <input 
+            type="text" 
+            id="companyInput" 
+            class="company-input" 
+            placeholder="Write company name..."
+            autocomplete="off"
+          />
+          <button id="clearCompanyBtn" class="btn-clear-input" title="Clear company name input">&times;</button>
+        </div>
+      </div>
+
+      <!-- Skip Page Range Box (No Checking) -->
+      <div class="page-skip-box" title="Specify page range to skip checking (leave blank for checking all pages)">
+        <label>
+          <i data-lucide="file-minus" style="width:16px;"></i>
+          Skip Pages:
+        </label>
+        <div class="page-skip-inputs">
+          <input 
+            type="number" 
+            id="skipPageFrom" 
+            class="page-skip-input" 
+            placeholder="From" 
+            min="1" 
+            title="From page (no checking)"
+          />
+          <span class="range-sep">&rarr;</span>
+          <input 
+            type="number" 
+            id="skipPageTo" 
+            class="page-skip-input" 
+            placeholder="To" 
+            min="1" 
+            title="To page (no checking)"
+          />
+        </div>
+        <button id="clearSkipPagesBtn" class="btn-pill-small" title="Clear page skip range">&times; Clear</button>
+      </div>
+
+
+      <!-- Header Actions -->
+      <div class="header-actions">
+        <button id="loadDemoDatasetBtn" class="btn-secondary" title="Load sample EIA report, Form 1 PDF and EMP budget sheet">
+          <i data-lucide="sparkles"></i>
+          Load MoEFCC Sample Set
+        </button>
+        <button id="exportCsvBtn" class="btn-primary" title="Export detailed error log with Page & Line numbers as CSV">
+          <i data-lucide="download"></i>
+          Export CSV Audit
+        </button>
+        <button id="exportPdfBtn" class="btn-secondary" title="Print or save PDF report">
+          <i data-lucide="printer"></i>
+          Print PDF
+        </button>
+      </div>
+
+    </div>
+  </header>
+
+  <!-- Stats Summary Bar -->
+  <div class="stats-summary-bar">
+    <div class="stats-container">
+      
+      <div class="stat-card">
+        <div class="stat-info">
+          <div class="stat-label">Files Uploaded</div>
+          <div class="stat-value" id="statTotalFiles">0</div>
+        </div>
+        <div class="stat-icon emerald">
+          <i data-lucide="files"></i>
+        </div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-info">
+          <div class="stat-label">Total Pages & Lines</div>
+          <div class="stat-value" id="statTotalPages">0 p.</div>
+        </div>
+        <div class="stat-icon cyan">
+          <i data-lucide="layers"></i>
+        </div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-info">
+          <div class="stat-label">Errors Flagged</div>
+          <div class="stat-value" id="statTotalErrors" style="color:var(--color-critical);">0</div>
+        </div>
+        <div class="stat-icon rose">
+          <i data-lucide="alert-triangle"></i>
+        </div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-info">
+          <div class="stat-label">EIA Chapter Compliance</div>
+          <div class="stat-value" id="statEiaScore" style="color:var(--color-warning);">0%</div>
+        </div>
+        <div class="stat-icon amber">
+          <i data-lucide="check-square"></i>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Main Grid Workspace -->
+  <main class="main-layout">
+    
+    <!-- Left Sidebar: File Queue & EIA Structure -->
+    <aside class="sidebar-panel">
+      
+      <!-- Upload Dropzone -->
+      <div class="dropzone" id="uploadDropzone">
+        <input type="file" id="fileInput" multiple accept=".pdf,.docx,.xlsx,.xls,.csv,.txt" style="display:none;" />
+        <div class="dropzone-icon">
+          <i data-lucide="upload-cloud" style="width:28px; height:28px;"></i>
+        </div>
+        <h3>Upload Batch Files (Up to 1000+ Pages)</h3>
+        <p>Drag & drop multiple PDFs, Word docs & Excel sheets</p>
+        <div class="file-types-badge">
+          <span class="file-tag">PDF</span>
+          <span class="file-tag">DOCX</span>
+          <span class="file-tag">XLSX</span>
+          <span class="file-tag">CSV</span>
+        </div>
+      </div>
+
+      <!-- File Queue List Card -->
+      <div class="panel-card">
+        <div class="panel-header">
+          <div class="panel-title">
+            <i data-lucide="folder-kanban" style="width:16px;"></i>
+            Uploaded Documents Queue <span id="queueCountBadge" class="badge-count-pill">(0)</span>
+          </div>
+          <span id="companyStatusBadge" class="btn-pill-small status-badge ready">No Document</span>
+        </div>
+        <div class="file-queue-list" id="fileQueueList">
+          <!-- Queue items rendered dynamically by app.js -->
+        </div>
+      </div>
+
+      <!-- EIA Report Chapter-Wise Checklist -->
+      <div class="panel-card" style="flex:1;">
+        <div class="panel-header">
+          <div class="panel-title">
+            <i data-lucide="book-open-check" style="width:16px;"></i>
+            EIA Report Chapter Validation
+          </div>
+        </div>
+        <div class="eia-chapter-tree" id="eiaChapterTree">
+          <!-- EIA Chapter items rendered dynamically by app.js -->
+        </div>
+      </div>
+
+    </aside>
+
+    <!-- Workspace Content Area: Split Error Table & Interactive Document Viewer -->
+    <section class="content-panel">
+      
+      <!-- Toolbar & Filters -->
+      <div class="content-header-tabs">
+        <div class="tab-group">
+          <button class="tab-btn active" id="tabAllErrors">
+            <i data-lucide="list-checks" style="width:16px;"></i>
+            Detected Errors & Discrepancies
+          </button>
+        </div>
+
+        <div class="filter-toolbar">
+          
+          <select id="severityFilter" class="filter-select" title="Filter by error severity">
+            <option value="ALL">All Severities</option>
+            <option value="critical">Critical Only</option>
+            <option value="warning">Warnings Only</option>
+            <option value="info">Info Only</option>
+          </select>
+
+          <select id="categoryFilter" class="filter-select" title="Filter by error category">
+            <option value="ALL">All Categories</option>
+            <option value="Company Mismatch">Company Mismatches</option>
+            <option value="Company Missing">Company Missing</option>
+            <option value="EIA Structure">EIA Structure Issues</option>
+            <option value="OCR & Spelling Bug">OCR & Spelling Bugs</option>
+            <option value="Geo-Coordinates">Geo-Coordinates Errors</option>
+            <option value="Data Discrepancy">Data & Table Discrepancies</option>
+          </select>
+
+          <input 
+            type="text" 
+            id="searchInput" 
+            class="search-input" 
+            placeholder="Search in errors..."
+          />
+
+          <span class="status-badge ready" id="filteredErrorCount" style="font-family:var(--font-mono);">0 Items</span>
+        </div>
+      </div>
+
+      <!-- Split Workspace: Error Table (Left) + Document Canvas Viewer (Right) -->
+      <div class="split-workspace">
+        
+        <!-- Left: Errors Table -->
+        <div class="errors-table-container">
+          <table class="errors-table">
+            <thead>
+              <tr>
+                <th style="width:110px;">Page / Line</th>
+                <th style="width:90px;">Severity</th>
+                <th style="width:160px;">Category & Snippet</th>
+                <th>Description & Suggested Action</th>
+              </tr>
+            </thead>
+            <tbody id="errorsTableBody">
+              <!-- Error rows rendered dynamically by app.js -->
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Right: Document Viewer with Line Highlighter Overlay -->
+        <div class="document-viewer-container">
+          <div class="doc-viewer-toolbar">
+            <div class="doc-info" id="docTitleInfo">
+              <i data-lucide="file-text" style="width:16px;"></i>
+              Select an error or file to view document canvas
+            </div>
+            <div class="page-controls">
+              <button id="prevPageBtn" class="btn-pill-small">&larr; Prev Page</button>
+              <span id="docPageCounter">Page 1 of 1</span>
+              <button id="nextPageBtn" class="btn-pill-small">Next Page &rarr;</button>
+            </div>
+          </div>
+
+          <div class="doc-page-content" id="docPageContent">
+            <!-- Paper page canvas rendered dynamically by viewer.js -->
+          </div>
+        </div>
+
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- Progress Overlay -->
+  <div class="progress-overlay hidden" id="progressOverlay">
+    <div class="progress-card">
+      <div class="spinner"></div>
+      <h3 style="font-size:1.1rem; margin-top:0.5rem;" id="progressTitle">Indexing Document Lines</h3>
+      <p style="font-size:0.8rem; color:var(--text-muted);" id="progressStatusMsg">Scanning pages and verifying proponent name...</p>
+      <div class="progress-bar-track">
+        <div class="progress-bar-fill" id="progressBarFill"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="sampleData.js"></script>
+  <script src="parsers.js"></script>
+  <script src="rulesEngine.js"></script>
+  <script src="viewer.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
